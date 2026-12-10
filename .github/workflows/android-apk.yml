@@ -41,7 +41,17 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Install and build app
+       - name: Install and build app
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+          npm install @capacitor/android
+          npm run build
+          npx cap add android
+          npx cap sync android
+
+      
+      name: Install and build app
         run: |
           cd "$PROJECT_DIR"
           npm install
