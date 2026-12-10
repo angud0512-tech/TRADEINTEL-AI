@@ -1,12 +1,17 @@
 
 name: Build TRADEINTEL AI Android APK
 
-on:
+'on':
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
-      - "TRADEINTEL_AI_ANDROID_MOBILE_BUILD.zip"
-      - ".github/workflows/android-apk.yml"
+      - 'TRADEINTEL_AI_ANDROID_MOBILE_BUILD.zip'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -16,62 +21,50 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: '22'
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '21'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Extract app project
+      - name: Extract project
         run: |
           mkdir -p app-source
           unzip -o TRADEINTEL_AI_ANDROID_MOBILE_BUILD.zip -d app-source
-          PROJECT_DIR=$(find app-source -name package.json -not -path '*/node_modules/*' -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "package.json not found in ZIP"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-       - name: Install and build app
-        run: |
-          cd "$PROJECT_DIR"
-          npm install
-          npm install @capacitor/android
-          npm run build
-          npx cap add android
-          npx cap sync android
+      - name: Install dependencies
+        working-directory: app-source
+        run: npm install
 
-      
-      name: Install and build app
-        run: |
-          cd "$PROJECT_DIR"
-          npm install
-          npm run build
-          npx cap sync android
+      - name: Build web app
+        working-directory: app-source
+        run: npm run build
 
-      - name: Build debug APK
+      - name: Add Android platform
+        working-directory: app-source
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: app-source
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: app-source/android
         run: |
-          cd "$PROJECT_DIR/android"
           chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: Upload APK
-        uses: actions/uname: Install and build app
-        run: |
-          cd "$PROJECT_DIR"
-          npm install
-          npm run build
-          npx cap sync androidpload-artifact@v4
+        uses: actions/upload-artifact@v4
         with:
           name: TRADEINTEL-AI-APK
-          path: "**/android/app/build/outputs/apk/debug/app-debug.apk"
+          path: app-source/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
