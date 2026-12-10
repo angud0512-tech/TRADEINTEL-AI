@@ -1,0 +1,62 @@
+
+name: Build TRADEINTEL AI Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "TRADEINTEL_AI_ANDROID_MOBILE_BUILD.zip"
+      - ".github/workflows/android-apk.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract app project
+        run: |
+          mkdir -p app-source
+          unzip -o TRADEINTEL_AI_ANDROID_MOBILE_BUILD.zip -d app-source
+          PROJECT_DIR=$(find app-source -name package.json -not -path '*/node_modules/*' -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "package.json not found in ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Install and build app
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+          npm run build
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd "$PROJECT_DIR/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TRADEINTEL-AI-APK
+          path: "**/android/app/build/outputs/apk/debug/app-debug.apk"
+          if-no-files-found: error
